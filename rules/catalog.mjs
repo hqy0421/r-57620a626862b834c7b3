@@ -55,6 +55,25 @@ export function ruleFor(id) {
   return byId.get(id);
 }
 
+// 复原副盘与内置三历共用同一套闰期结构，仅纪元位置不同，因此单独登记。
+const restoredRules = new Map();
+
+export function registerRestoredRule(rule) {
+  const frozen = calendar(rule);
+  restoredRules.set(frozen.id, frozen);
+  byId.set(frozen.id, frozen);
+  return frozen;
+}
+
+export function clearRestoredRules() {
+  for (const id of restoredRules.keys()) byId.delete(id);
+  restoredRules.clear();
+}
+
+export function restoredRuleFor(id) {
+  return restoredRules.get(id);
+}
+
 export function modulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }

@@ -1,11 +1,13 @@
 import {
   canonicalDate, DateProblem, describeDate, MAX_DAY, MIN_DAY, requireRule,
 } from "../chronology/dates.mjs";
+import { restoreLanternDial } from "../chronology/restoration.mjs";
+import { plateSets } from "../data/plates.mjs";
 import { specimens } from "../data/specimens.mjs";
 import { paintRing, ringLayout, ringPointer } from "../dial/ring.mjs";
 import { buildCard, cardText } from "../exhibit/card.mjs";
 import { auditTitles } from "../inscriptions/audit.mjs";
-import { calendars } from "../rules/catalog.mjs";
+import { calendars, clearRestoredRules, ruleFor } from "../rules/catalog.mjs";
 import { Reading } from "../session/reading.mjs";
 import { loadDay } from "../practice/views.mjs";
 
@@ -74,21 +76,27 @@ function selectPeriod(key, date) {
   act(() => reading.selectPeriod(key, date));
 }
 
-const calendarButtons = calendars.map(rule => {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = rule.name;
-  button.addEventListener("click", () => act(() => reading.switchCalendar(rule.id)));
-  return button;
-});
-byId("calendars").append(...calendarButtons);
+const restoredDialIds = [];
+
+function renderCalendarStrip() {
+  const strip = byId("calendars");
+  strip.replaceChildren();
+  for (const rule of [...calendars, ...restoredDialIds.map(id => ruleFor(id)).filter(Boolean)]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = rule.name + (restoredDialIds.includes(rule.id) ? "（复原）" : "");
+    button.setAttribute("aria-pressed", String(rule.id === reading.calendar));
+    button.addEventListener("click", () => act(() => reading.switchCalendar(rule.id)));
+    strip.append(button);
+  }
+}
+
+renderCalendarStrip();
 
 function renderReading() {
   const rule = requireRule(reading.calendar);
   const current = reading.date;
-  calendarButtons.forEach((button, index) => {
-    button.setAttribute("aria-pressed", String(calendars[index].id === reading.calendar));
-  });
+  renderCalendarStrip();
   setOptions(era, rule.eras.map(entry => [entry.id, entry.name]));
   era.value = current.era;
   year.value = current.year;
@@ -197,6 +205,66 @@ byId("save").addEventListener("click", () => {
   link.download = `eradial-${card.axis}.txt`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+// ---- 复原巡灯副盘 ----------------------------------------------------
+const plateSetSelect = byId("plate-set");
+const plateFindings = byId("plate-findings");
+const restorationOutput = byId("restoration-output");
+const adoptButton = byId("adopt-dial");
+let restoration = null;
+
+setOptions(plateSetSelect, Object.entries(plateSets).map(([key, plates]) => [
+  key,
+  { concord: "一致组（可启用）", conflict: "分歧组（不启用）", invalid: "含无效刻板组" }[key] ?? key,
+]));
+
+function renderFindings(result) {
+  plateFindings.replaceChildren(...result.findings.map(finding => {
+    const item = document.createElement("li");
+    const heading = document.createElement("strong");
+    const body = document.createElement("span");
+    heading.textContent = `${finding.id} · ${finding.title}`;
+    if (finding.valid) {
+      body.textContent = `见证轴日 ${finding.witnessAxis} → 支持纪元位置（纪元交界）轴日 ${finding.epoch}`;
+    } else {
+      body.textContent = `刻板无效（${finding.detail}），不参与推定。`;
+    }
+    item.append(heading, body);
+    return item;
+  }));
+}
+
+function runRestoration() {
+  // 重跑前先卸掉旧副盘；若读盘正停在旧副盘上，退回馆内原巡灯历（轴日不变）。
+  if (restoredDialIds.includes(reading.calendar)) reading.switchCalendar("lantern");
+  clearRestoredRules();
+  restoredDialIds.length = 0;
+  const plates = plateSets[plateSetSelect.value] ?? [];
+  restoration = restoreLanternDial(plates);
+  renderFindings(restoration);
+  if (restoration.status === "restored") {
+    restoredDialIds.push(restoration.rule.id);
+    restorationOutput.textContent = restoration.detail;
+    restorationOutput.dataset.status = "restored";
+    adoptButton.disabled = false;
+  } else {
+    restorationOutput.textContent = restoration.detail;
+    restorationOutput.dataset.status = "blocked";
+    adoptButton.disabled = true;
+  }
+  renderReading();
+}
+
+byId("restoration-form").addEventListener("submit", event => {
+  event.preventDefault();
+  runRestoration();
+});
+plateSetSelect.addEventListener("change", runRestoration);
+adoptButton.addEventListener("click", () => {
+  if (restoration?.status !== "restored") return;
+  act(() => reading.switchCalendar(restoration.rule.id));
+  byId("read-heading").scrollIntoView({ block: "start" });
 });
 
 renderReading();

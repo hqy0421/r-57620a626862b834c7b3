@@ -13,6 +13,19 @@ const cycles = new Map(calendars.map(rule => {
   return [rule.id, { ends, days: ends.at(-1) }];
 }));
 
+// 复原副盘与基础历共用闰期结构，登记一份同形周期表即可参与正查与反查。
+export function registerCycle(rule) {
+  if (cycles.has(rule.id)) return cycles.get(rule.id);
+  const ends = [0];
+  for (let phase = 0; phase < rule.leap.cycle; phase++) {
+    const length = periodsFor(rule, phase).reduce((sum, period) => sum + period.days, 0);
+    ends.push(ends.at(-1) + length);
+  }
+  const cycle = { ends, days: ends.at(-1) };
+  cycles.set(rule.id, cycle);
+  return cycle;
+}
+
 export class DateProblem extends Error {
   constructor(code, message) {
     super(message);

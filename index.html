@@ -14,7 +14,7 @@
       <p>科学馆 / 虚构历法</p>
       <h1>纪轮</h1>
       <p class="tagline">同一个日子，在三种历法里叫什么？</p>
-      <nav aria-label="展项目录"><a href="#read">对照盘</a><a href="#audit">原刻核对</a><a href="#exhibit">展签</a><a id="teacher-room" href="./teacher/">馆校练习台</a></nav>
+      <nav aria-label="展项目录"><a href="#read">对照盘</a><a href="#audit">原刻核对</a><a href="#restoration">复原副盘</a><a href="#exhibit">展签</a><a id="teacher-room" href="./teacher/">馆校练习台</a></nav>
     </div>
   </header>
   <main class="page">
@@ -77,6 +77,20 @@
         </div>
       </form>
       <p id="audit-output" role="status"></p>
+    </section>
+
+    <section class="panel" id="restoration" aria-labelledby="restoration-heading">
+      <h2 id="restoration-heading">复原巡灯副盘</h2>
+      <p>两块刻板各自带有原刻历日与独立见证轴日。按完整闰期规则反推每块有效刻板支持的纪元位置：落点一致才启用副盘，不一致则各自列出、不启用。馆内原巡灯历始终保留可选。</p>
+      <form id="restoration-form">
+        <label>刻板组<select id="plate-set"></select></label>
+        <div class="actions">
+          <button type="submit" class="primary">反推纪元位置</button>
+          <button type="button" id="adopt-dial" disabled>把副盘交给读盘</button>
+        </div>
+      </form>
+      <ul class="plate-findings" id="plate-findings"></ul>
+      <p id="restoration-output" role="status">尚未复原。</p>
     </section>
 
     <section class="panel" id="exhibit" aria-labelledby="exhibit-heading">
